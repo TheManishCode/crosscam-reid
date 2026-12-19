@@ -1,6 +1,5 @@
 """The service is tested through its HTTP surface, which is the only thing a caller sees."""
 
-import pytest
 from fastapi.testclient import TestClient
 
 from reid.api import create_app

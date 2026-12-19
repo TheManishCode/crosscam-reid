@@ -44,8 +44,12 @@ def test_evaluate_drops_the_same_identity_in_the_same_camera():
     query = _features((1.0, 0.0))
     gallery = _features((1.0, 0.0), (1.0, 0.0), (0.0, 1.0))
     result = evaluate(
-        query, np.array([7]), np.array([0]),
-        gallery, np.array([7, 7, 9]), np.array([0, 1, 1]),
+        query,
+        np.array([7]),
+        np.array([0]),
+        gallery,
+        np.array([7, 7, 9]),
+        np.array([0, 1, 1]),
     )
     assert result.map == pytest.approx(1.0)
     assert result.rank(1) == pytest.approx(1.0)
@@ -57,8 +61,12 @@ def test_evaluate_awards_a_lower_score_when_the_match_is_ranked_below_a_distract
     # The distractor is the query's exact appearance, so the true match cannot rank first: the score has to fall.
     gallery = _features((1.0, 0.0), (0.9, 0.1), (0.0, 1.0))
     result = evaluate(
-        query, np.array([7]), np.array([0]),
-        gallery, np.array([9, 7, 8]), np.array([1, 1, 1]),
+        query,
+        np.array([7]),
+        np.array([0]),
+        gallery,
+        np.array([9, 7, 8]),
+        np.array([1, 1, 1]),
     )
     assert result.map == pytest.approx(0.5)
     assert result.rank(1) == pytest.approx(0.0)

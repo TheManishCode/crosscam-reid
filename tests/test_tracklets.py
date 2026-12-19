@@ -3,7 +3,7 @@
 import numpy as np
 
 from reid.embed import AppearanceDescriptor
-from reid.synthetic import Detection, generate_scene
+from reid.synthetic import generate_scene
 from reid.tracklets import Tracklet, associate, build_tracklets, purity
 
 

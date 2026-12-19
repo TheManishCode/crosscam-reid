@@ -35,10 +35,10 @@ def test_a_person_matches_themselves_across_cameras_better_than_a_stranger():
 
     same: list[float] = []
     different: list[float] = []
-    for identity, items in by_identity.items():
+    for identity in by_identity:
         indices = [i for i, d in enumerate(scene.detections) if d.identity == identity]
         same.append(float(features[indices[0]] @ features[indices[1]]))
-        for other, other_items in by_identity.items():
+        for other in by_identity:
             if other == identity:
                 continue
             other_index = [i for i, d in enumerate(scene.detections) if d.identity == other][0]

@@ -90,8 +90,7 @@ def create_app(dimension: int = 512) -> FastAPI:
         )
         return {
             "hits": [
-                {"identity": hit.identity, "camera": hit.camera, "score": hit.score, "index": hit.index}
-                for hit in hits
+                {"identity": hit.identity, "camera": hit.camera, "score": hit.score, "index": hit.index} for hit in hits
             ]
         }
 

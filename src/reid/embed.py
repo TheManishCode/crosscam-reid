@@ -14,23 +14,28 @@ from __future__ import annotations
 from typing import Protocol, runtime_checkable
 
 import numpy as np
+from numpy.typing import NDArray
+
+FloatArray = NDArray[np.float64]
 
 __all__ = ["AppearanceDescriptor", "Embedder", "TorchEmbedder", "l2_normalise"]
 
 
-def l2_normalise(features: np.ndarray) -> np.ndarray:
+def l2_normalise(features: FloatArray) -> FloatArray:
     """Scale each row to unit length; an all-zero row stays zero rather than becoming NaN."""
     norms = np.linalg.norm(features, axis=-1, keepdims=True)
-    return np.divide(features, norms, out=np.zeros_like(features), where=norms > 0)
+    normalised: FloatArray = np.divide(features, norms, out=np.zeros_like(features), where=norms > 0)
+    return normalised
 
 
 @runtime_checkable
 class Embedder(Protocol):
     """What everything downstream needs from a model: patches in, unit vectors out."""
 
-    dimension: int
+    @property
+    def dimension(self) -> int: ...
 
-    def embed(self, patches: np.ndarray) -> np.ndarray:
+    def embed(self, patches: FloatArray) -> FloatArray:
         """Map an array of patches shaped (n, h, w, 3) to (n, dimension) unit vectors."""
         ...
 
@@ -52,7 +57,7 @@ class AppearanceDescriptor:
     def dimension(self) -> int:
         return self.grid[0] * self.grid[1] * 3 * self.bins
 
-    def embed(self, patches: np.ndarray) -> np.ndarray:
+    def embed(self, patches: FloatArray) -> FloatArray:
         if patches.ndim != 4 or patches.shape[-1] != 3:
             raise ValueError("patches must be shaped (n, h, w, 3)")
         n, height, width, _ = patches.shape
@@ -102,6 +107,6 @@ class TorchEmbedder:
             )
         return self._model
 
-    def embed(self, patches: np.ndarray) -> np.ndarray:
+    def embed(self, patches: FloatArray) -> FloatArray:
         model = self._load()
         raise NotImplementedError(f"{self.model_name} on {self.device}: {model!r}")

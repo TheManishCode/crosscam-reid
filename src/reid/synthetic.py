@@ -19,6 +19,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 import numpy as np
+from numpy.typing import NDArray
+
+FloatArray = NDArray[np.float64]
 
 __all__ = ["Camera", "Detection", "Scene", "generate_scene"]
 
@@ -40,7 +43,7 @@ class Detection:
     identity: int
     start: float
     duration: float
-    patch: np.ndarray
+    patch: FloatArray
 
     @property
     def end(self) -> float:
@@ -53,7 +56,7 @@ class Scene:
 
     cameras: tuple[Camera, ...]
     detections: tuple[Detection, ...]
-    travel_seconds: np.ndarray
+    travel_seconds: FloatArray
 
     def by_identity(self) -> dict[int, list[Detection]]:
         grouped: dict[int, list[Detection]] = {}
@@ -62,7 +65,7 @@ class Scene:
         return {identity: sorted(items, key=lambda d: d.start) for identity, items in grouped.items()}
 
 
-def _appearance(identity: int, rng: np.random.Generator, size: int) -> np.ndarray:
+def _appearance(identity: int, rng: np.random.Generator, size: int) -> FloatArray:
     """A person's own colours: a torso block over legs, with a little texture."""
     patch = np.zeros((size, size, 3), dtype=float)
     torso = rng.uniform(0.15, 0.95, size=3)
@@ -87,9 +90,9 @@ def generate_scene(
 ) -> Scene:
     """Build a scene where each identity appears in several cameras at non-overlapping times.
 
-    Every identity is seen by ``sightings`` distinct cameras inside ``window`` seconds, spaced by at least the travel time
-    between those cameras, which is what makes the ground truth consistent with physics: the same person cannot be in two
-    places closer together than the travel time allows.
+    Every identity is seen by ``sightings`` distinct cameras inside ``window`` seconds, spaced by at least the travel
+    time between those cameras. That is what makes the ground truth consistent with physics: the same person cannot be
+    in two places closer together than the travel time allows.
     """
     if identities < 2 or cameras < 2 or sightings < 2:
         raise ValueError("a scene needs at least two identities, two cameras and two sightings each")
@@ -116,7 +119,8 @@ def generate_scene(
             camera = camera_models[int(camera_index)]
             gain = np.array(camera.gain)
             bias = np.array(camera.bias)
-            patch = np.clip(base * gain + bias + rng.normal(0.0, noise, base.shape), 0.0, 1.0)
+            jitter = rng.normal(0.0, noise, base.shape)
+            patch = np.clip(base * gain + bias + jitter, 0.0, 1.0)
             duration = float(rng.uniform(8.0, 25.0))
             detections.append(
                 Detection(

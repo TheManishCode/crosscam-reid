@@ -11,8 +11,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 import numpy as np
+from numpy.typing import NDArray
 
 from reid.embed import l2_normalise
+
+FloatArray = NDArray[np.float64]
 
 __all__ = ["Gallery", "SearchHit"]
 
@@ -37,15 +40,15 @@ class Gallery:
             raise ValueError("block must be positive")
         self.dimension = dimension
         self.block = block
-        self._features: list[np.ndarray] = []
+        self._features: list[FloatArray] = []
         self._ids: list[int] = []
         self._cams: list[int] = []
-        self._matrix: np.ndarray | None = None
+        self._matrix: FloatArray | None = None
 
     def __len__(self) -> int:
         return len(self._ids)
 
-    def add(self, features: np.ndarray, identities: np.ndarray, cameras: np.ndarray) -> None:
+    def add(self, features: FloatArray, identities: FloatArray, cameras: FloatArray) -> None:
         if features.ndim != 2 or features.shape[1] != self.dimension:
             raise ValueError(f"features must be shaped (n, {self.dimension})")
         if not (len(features) == len(identities) == len(cameras)):
@@ -58,21 +61,21 @@ class Gallery:
         self._matrix = None
 
     @property
-    def identities(self) -> np.ndarray:
+    def identities(self) -> FloatArray:
         return np.asarray(self._ids, dtype=int)
 
     @property
-    def cameras(self) -> np.ndarray:
+    def cameras(self) -> FloatArray:
         return np.asarray(self._cams, dtype=int)
 
-    def _matrix_or_build(self) -> np.ndarray:
+    def _matrix_or_build(self) -> FloatArray:
         if self._matrix is None:
             self._matrix = np.concatenate(self._features, axis=0) if self._features else np.zeros((0, self.dimension))
         return self._matrix
 
     def search(
         self,
-        query: np.ndarray,
+        query: FloatArray,
         *,
         k: int = 10,
         exclude_identity: int | None = None,
@@ -95,11 +98,11 @@ class Gallery:
             return []
 
         normalised = l2_normalise(query.reshape(1, -1))[0]
-        scores = np.empty(len(self._ids), dtype=float)
+        scores: FloatArray = np.empty(len(self._ids), dtype=float)
         for start in range(0, len(self._ids), self.block):
             stop = min(start + self.block, len(self._ids))
             scores[start:stop] = matrix[start:stop] @ normalised
-        scores = np.where(keep, scores, -np.inf)
+        scores = np.asarray(np.where(keep, scores, -np.inf), dtype=float)
 
         take = min(k, int(keep.sum()))
         # A stable sort keeps equal scores in insertion order, so the ranking does not depend on the block size.

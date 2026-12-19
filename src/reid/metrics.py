@@ -18,6 +18,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 import numpy as np
+from numpy.typing import NDArray
+
+FloatArray = NDArray[np.float64]
 
 __all__ = ["Evaluation", "average_precision", "cmc_curve", "evaluate"]
 
@@ -70,12 +73,12 @@ def cmc_curve(first_hit_ranks: list[int | None], ranks: int) -> tuple[float, ...
 
 
 def evaluate(
-    query_features: np.ndarray,
-    query_ids: np.ndarray,
-    query_cams: np.ndarray,
-    gallery_features: np.ndarray,
-    gallery_ids: np.ndarray,
-    gallery_cams: np.ndarray,
+    query_features: FloatArray,
+    query_ids: FloatArray,
+    query_cams: FloatArray,
+    gallery_features: FloatArray,
+    gallery_ids: FloatArray,
+    gallery_cams: FloatArray,
     *,
     ranks: int = 10,
 ) -> Evaluation:

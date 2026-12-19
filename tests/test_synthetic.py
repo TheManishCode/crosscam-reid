@@ -32,7 +32,7 @@ def test_every_identity_is_seen_by_the_requested_number_of_cameras():
 def test_the_same_person_is_never_in_two_places_closer_than_the_travel_time():
     scene = generate_scene(identities=6, cameras=4, sightings=3, travel_seconds=45.0, seed=4)
     for items in scene.by_identity().values():
-        for earlier, later in zip(items, items[1:]):
+        for earlier, later in zip(items, items[1:], strict=False):
             assert later.start - earlier.end >= 45.0
 
 

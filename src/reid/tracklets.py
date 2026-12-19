@@ -12,10 +12,17 @@ impossible in time is never considered at all.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
 
 import numpy as np
+from numpy.typing import NDArray
 
 from reid.embed import Embedder, l2_normalise
+
+FloatArray = NDArray[np.float64]
+
+if TYPE_CHECKING:
+    from reid.synthetic import Detection
 
 __all__ = ["Tracklet", "associate", "build_tracklets", "purity"]
 
@@ -27,12 +34,12 @@ class Tracklet:
     camera: int
     start: float
     end: float
-    embedding: np.ndarray
+    embedding: FloatArray
     members: list[int] = field(default_factory=list)
 
 
 def build_tracklets(
-    detections: list,
+    detections: list[Detection],
     embedder: Embedder,
     *,
     max_gap: float = 5.0,
@@ -71,7 +78,7 @@ def build_tracklets(
     return tracklets
 
 
-def _finish(members: list[int], detections: list, features: np.ndarray) -> Tracklet:
+def _finish(members: list[int], detections: list[Detection], features: FloatArray) -> Tracklet:
     chosen = features[members]
     embedding = l2_normalise(chosen.mean(axis=0, keepdims=True))[0]
     first, last = detections[members[0]], detections[members[-1]]
@@ -84,21 +91,21 @@ def _finish(members: list[int], detections: list, features: np.ndarray) -> Track
     )
 
 
-def _time_allows(a: Tracklet, b: Tracklet, travel: np.ndarray) -> bool:
+def _time_allows(a: Tracklet, b: Tracklet, travel: FloatArray) -> bool:
     """Whether the clocks permit the same person to be in both tracklets."""
     if a.camera == b.camera:
         return False
-    gap = max(travel[a.camera, b.camera], travel[b.camera, a.camera])
+    gap = float(max(travel[a.camera, b.camera], travel[b.camera, a.camera]))
     if a.end <= b.start:
-        return b.start - a.end >= gap
+        return bool(b.start - a.end >= gap)
     if b.end <= a.start:
-        return a.start - b.end >= gap
+        return bool(a.start - b.end >= gap)
     return False
 
 
 def associate(
     tracklets: list[Tracklet],
-    travel: np.ndarray,
+    travel: FloatArray,
     *,
     threshold: float = 0.85,
 ) -> list[list[int]]:
