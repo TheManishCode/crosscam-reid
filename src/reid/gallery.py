@@ -16,6 +16,7 @@ from numpy.typing import NDArray
 from reid.embed import l2_normalise
 
 FloatArray = NDArray[np.float64]
+IntArray = NDArray[np.int64]
 
 __all__ = ["Gallery", "SearchHit"]
 
@@ -48,7 +49,7 @@ class Gallery:
     def __len__(self) -> int:
         return len(self._ids)
 
-    def add(self, features: FloatArray, identities: FloatArray, cameras: FloatArray) -> None:
+    def add(self, features: FloatArray, identities: IntArray, cameras: IntArray) -> None:
         if features.ndim != 2 or features.shape[1] != self.dimension:
             raise ValueError(f"features must be shaped (n, {self.dimension})")
         if not (len(features) == len(identities) == len(cameras)):
@@ -61,11 +62,11 @@ class Gallery:
         self._matrix = None
 
     @property
-    def identities(self) -> FloatArray:
+    def identities(self) -> IntArray:
         return np.asarray(self._ids, dtype=int)
 
     @property
-    def cameras(self) -> FloatArray:
+    def cameras(self) -> IntArray:
         return np.asarray(self._cams, dtype=int)
 
     def _matrix_or_build(self) -> FloatArray:
