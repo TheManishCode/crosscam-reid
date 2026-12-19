@@ -70,9 +70,10 @@ def preprocess(patches: FloatArray, *, size: tuple[int, int] = (256, 128)) -> Fl
     n, h, w, _ = patches.shape
     rows = np.minimum((np.arange(height) * h // height), h - 1)
     columns = np.minimum((np.arange(width) * w // width), w - 1)
-    resized = patches[:, rows][:, :, columns]
-    normalised = (resized - _IMAGENET_MEAN) / _IMAGENET_STD
-    return np.transpose(normalised, (0, 3, 1, 2))
+    resized: FloatArray = patches[:, rows][:, :, columns]
+    normalised: FloatArray = (resized - _IMAGENET_MEAN) / _IMAGENET_STD
+    batch: FloatArray = np.transpose(normalised, (0, 3, 1, 2))
+    return batch
 
 
 class TorchScriptBackbone:
