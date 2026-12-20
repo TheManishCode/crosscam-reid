@@ -72,3 +72,37 @@ and the useful outcome of that idea is the measurement, not the code: on this da
 0.05 of each other, so there is nothing for a calibration to fix. On real footage - where resolution, viewpoint and
 occlusion differ per camera - it may well earn its place, and that is a question for a run on a real dataset rather than
 for the synthetic one.
+
+## What breaks under occlusion and frame-edge crops
+
+The scene now models two ordinary deployment failures: a passer-by covering part of a body, and a bounding box clipping a
+person at the frame edge. Measured on 30 identities, seed 7, single-gallery protocol:
+
+| scene | grid 1x1 mAP | grid 2x2 mAP | grid 4x4 mAP |
+| --- | --- | --- | --- |
+| clean | 0.7192 | 0.8828 | 0.8828 |
+| 30% of sightings clipped at an edge | 0.7774 | 0.9341 | 0.9278 |
+| half of sightings occluded | 0.6499 | 0.8569 | 0.8491 |
+| half occluded and half clipped | - | 0.7506 | - |
+
+Three claims survive from that table, and one does not.
+
+**The grid earns its place.** A single global histogram scores 0.7192 where a 2x2 grid scores 0.8828 on the same patches.
+Layout is not decoration: a global histogram throws away where the colours were, and this is the measurement that says so.
+
+**Occlusion is what the grid is for.** A contiguous block covering part of the body costs the global histogram 0.069 and
+the grid 0.026. The grid localises the damage to the cells the occluder covers; a global histogram spreads it over
+everything.
+
+**Heavy clipping costs, and so does both at once.** Clipping 60% of the height takes the grid from 0.8828 to 0.8125, and
+half-and-half to 0.7506.
+
+**Mild clipping appears to help, and that is an artifact.** Clipping 30% of the height raises the score to 0.9341, which
+no real system should expect. The reason is the generator: each identity's torso and legs are independently random, so
+clipping half the body loses no identity information at all, while removing the boundary between the two blocks - which
+is the noisiest thing the descriptor sees. Real people do not carry their identity twice over. The number is reported
+here rather than quietly dropped because it is a property of the scene, not of the method, and the next person to run
+this benchmark deserves to know which of the two they are looking at.
+
+The fix is a richer appearance model - identity carried in texture and pose rather than two flat blocks - and that is the
+next change to the generator, not a change to the descriptor.
