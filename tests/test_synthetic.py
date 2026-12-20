@@ -79,3 +79,45 @@ def test_a_blur_weight_outside_the_range_is_refused():
         generate_scene(blur=(1.0, 0.0, 0.0, 0.0))
     with pytest.raises(ValueError):
         generate_scene(blur=(0.0, 0.0))
+
+
+def test_an_occluded_patch_differs_from_the_clean_one():
+    clean = generate_scene(identities=4, cameras=4, sightings=3, seed=9)
+    occluded = generate_scene(identities=4, cameras=4, sightings=3, seed=9, occlusion=1.0)
+    # Occlusion draws from the same generator, so the walk itself shifts; what has to hold is that every sighting is
+    # changed and that the scene stays the same shape.
+    assert len(clean.detections) == len(occluded.detections)
+    assert all(not np.array_equal(a.patch, b.patch) for a, b in zip(clean.detections, occluded.detections, strict=True))
+
+
+def test_a_scene_without_occlusion_or_crop_draws_no_extra_randomness():
+    plain = generate_scene(identities=4, cameras=4, sightings=3, seed=9)
+    explicit = generate_scene(identities=4, cameras=4, sightings=3, seed=9, occlusion=0.0, crop=0.0)
+    assert [d.start for d in plain.detections] == [d.start for d in explicit.detections]
+
+
+def test_a_cropped_patch_keeps_its_shape():
+    scene = generate_scene(identities=4, cameras=4, sightings=3, seed=9, crop=1.0, size=32)
+    assert all(d.patch.shape == (32, 32, 3) for d in scene.detections)
+
+
+def test_heavy_occlusion_makes_retrieval_harder():
+    from reid.embed import AppearanceDescriptor
+    from reid.metrics import evaluate
+
+    def quality(occlusion: float) -> float:
+        scene = generate_scene(identities=16, cameras=4, sightings=3, seed=7, occlusion=occlusion)
+        features = AppearanceDescriptor().embed(np.stack([d.patch for d in scene.detections]))
+        identities = np.array([d.identity for d in scene.detections])
+        cameras = np.array([d.camera for d in scene.detections])
+        return evaluate(features, identities, cameras, features, identities, cameras).map
+
+    assert quality(0.0) > quality(0.8)
+
+
+def test_an_impossible_occlusion_share_is_refused():
+    for value in (-0.1, 1.5):
+        with pytest.raises(ValueError):
+            generate_scene(occlusion=value)
+        with pytest.raises(ValueError):
+            generate_scene(crop=value)

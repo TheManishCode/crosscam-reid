@@ -24,8 +24,24 @@ from reid.tracklets import associate, build_tracklets, purity
 __all__ = ["run"]
 
 
-def run(*, identities: int, cameras: int, sightings: int, seed: int, ranks: int) -> dict[str, float]:
-    scene = generate_scene(identities=identities, cameras=cameras, sightings=sightings, seed=seed)
+def run(
+    *,
+    identities: int,
+    cameras: int,
+    sightings: int,
+    seed: int,
+    ranks: int,
+    occlusion: float = 0.0,
+    crop: float = 0.0,
+) -> dict[str, float]:
+    scene = generate_scene(
+        identities=identities,
+        cameras=cameras,
+        sightings=sightings,
+        seed=seed,
+        occlusion=occlusion,
+        crop=crop,
+    )
     descriptor = AppearanceDescriptor()
     patches = np.stack([detection.patch for detection in scene.detections])
     features = descriptor.embed(patches)
@@ -74,6 +90,8 @@ def main() -> None:
     parser.add_argument("--sightings", type=int, default=3)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--ranks", type=int, default=10)
+    parser.add_argument("--occlusion", type=float, default=0.0, help="share of sightings with part of the body covered")
+    parser.add_argument("--crop", type=float, default=0.0, help="share of sightings clipped at the frame edge")
     args = parser.parse_args()
     numbers = run(
         identities=args.identities,
@@ -81,8 +99,10 @@ def main() -> None:
         sightings=args.sightings,
         seed=args.seed,
         ranks=args.ranks,
+        occlusion=args.occlusion,
+        crop=args.crop,
     )
-    print("synthetic scene, seed", args.seed)
+    print(f"synthetic scene, seed {args.seed}, occlusion {args.occlusion}, crop {args.crop}")
     for key, value in numbers.items():
         print(f"  {key:<20} {value:.4f}")
     print("\nThese numbers measure this code on generated data. They are not accuracy on real footage.")

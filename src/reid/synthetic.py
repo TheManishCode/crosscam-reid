@@ -100,6 +100,42 @@ def _blur(patch: FloatArray, weight: float) -> FloatArray:
     return (1.0 - weight) * patch + weight * smoothed
 
 
+def _crop(patch: FloatArray, share: float, *, from_top: bool) -> FloatArray:
+    """Cut a share of the height from one end, as a detector does when the person is at the frame edge.
+
+    From the top or the bottom, never the middle: a detector that clips a person clips their head or their legs, and the
+    two halves of a person carry different evidence. The remainder is stretched back to the original height, because
+    that is what a fixed-size crop pipeline does - it resamples rather than pads.
+    """
+    if not 0.0 <= share < 1.0:
+        raise ValueError("crop share must be in [0, 1)")
+    height = patch.shape[0]
+    keep = max(1, int(round(height * (1.0 - share))))
+    kept: FloatArray = patch[:keep] if from_top else patch[height - keep :]
+    rows = np.minimum((np.arange(height) * keep // height), keep - 1)
+    stretched: FloatArray = kept[rows]
+    return stretched
+
+
+def _occlude(patch: FloatArray, rng: np.random.Generator, share: float) -> FloatArray:
+    """Cover a share of the patch with something that is not the person: a passer-by, a pillar, a bag.
+
+    The occluder is another person's colours rather than noise, because that is the case that hurts: a descriptor can
+    ignore grey, but not a stranger's jacket.
+    """
+    if not 0.0 <= share < 1.0:
+        raise ValueError("occlusion share must be in [0, 1)")
+    height, width = patch.shape[0], patch.shape[1]
+    block_height = max(1, int(round(height * share)))
+    block_width = max(1, int(round(width * rng.uniform(0.4, 0.9))))
+    top = int(rng.integers(0, max(1, height - block_height + 1)))
+    left = int(rng.integers(0, max(1, width - block_width + 1)))
+    occluder = rng.uniform(0.05, 0.95, 3)
+    occluded: FloatArray = patch.copy()
+    occluded[top : top + block_height, left : left + block_width] = occluder
+    return occluded
+
+
 def generate_scene(
     *,
     identities: int = 24,
@@ -110,6 +146,8 @@ def generate_scene(
     travel_seconds: float = 45.0,
     noise: float = 0.06,
     blur: tuple[float, ...] | None = None,
+    occlusion: float = 0.0,
+    crop: float = 0.0,
     seed: int = 0,
 ) -> Scene:
     """Build a scene where each identity appears in several cameras at non-overlapping times.
@@ -133,6 +171,10 @@ def generate_scene(
     )
     if blur is not None and len(blur) != cameras:
         raise ValueError("blur needs one weight per camera")
+    if not 0.0 <= occlusion <= 1.0:
+        raise ValueError("occlusion is the share of sightings affected, in [0, 1]")
+    if not 0.0 <= crop <= 1.0:
+        raise ValueError("crop is the share of sightings affected, in [0, 1]")
     travel = np.full((cameras, cameras), travel_seconds, dtype=float)
     np.fill_diagonal(travel, 0.0)
 
@@ -149,6 +191,10 @@ def generate_scene(
             patch = np.clip(base * gain + bias + jitter, 0.0, 1.0)
             if blur is not None and blur[int(camera_index)] > 0:
                 patch = _blur(patch, float(blur[int(camera_index)]))
+            if crop > 0 and rng.random() < crop:
+                patch = _crop(patch, float(rng.uniform(0.15, 0.35)), from_top=bool(rng.random() < 0.5))
+            if occlusion > 0 and rng.random() < occlusion:
+                patch = _occlude(patch, rng, float(rng.uniform(0.15, 0.4)))
             duration = float(rng.uniform(8.0, 25.0))
             detections.append(
                 Detection(
