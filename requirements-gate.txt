@@ -1,0 +1,12 @@
+# The versions CI installs, pinned so a local gate and the CI gate compare the same things.
+#
+# Twice on 19 December a local gate passed and CI failed: ruff was not installed here at all, and mypy with a different
+# numpy stub set accepted a return type CI rejected. A gate run with whatever happens to be installed measures the
+# sandbox, not the code. `make gate-ci` installs exactly this file into a throwaway venv and runs the gate there.
+ruff==0.14.5
+mypy==1.19.0
+pytest==9.2.0
+numpy==2.2.6
+Pillow==12.3.0
+fastapi==0.162.5
+httpx==0.28.1
