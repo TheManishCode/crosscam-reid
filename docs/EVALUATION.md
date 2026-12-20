@@ -49,3 +49,26 @@ prints both.
 The synthetic numbers in the README measure the code, not the world. The protocol above is the one Market-1501 results
 are quoted under, and `reid.datasets` reads that benchmark's layout, so the same code path can produce the number that
 would be a claim about accuracy. Until a run on real footage exists, no number here should be quoted as one.
+
+## A negative result: per-camera score calibration
+
+The obvious fix for a scene where cameras differ is to correct each camera's score offset before applying a threshold -
+estimate how a camera's items score against everything else, subtract half of each pair's offsets, and the threshold then
+refers to the people rather than to the lighting. It was built and measured on this data, and it does not help:
+
+| scene | best global accuracy | best threshold | per-pair accuracy spread |
+| --- | --- | --- | --- |
+| cameras with colour gain and bias | 0.983 | 0.749 | 0.041 |
+| the same, calibrated | 0.983 | 0.450 | 0.041 |
+| two cameras heavily blurred | 0.981 | 0.704 | 0.038 |
+| the same, calibrated | 0.982 | 0.426 | 0.038 |
+
+The correction moves every score by very nearly the same amount, so it changes the number a threshold should be and not
+the ranking, the accuracy, or how evenly a single threshold behaves across camera pairs. The reason is that the
+descriptor's L2 normalisation already removes most of a camera's uniform colour shift; what remains is not an offset.
+
+The module was removed rather than kept unused. It is written down here because the next person will have the same idea,
+and the useful outcome of that idea is the measurement, not the code: on this data the per-camera offsets are within
+0.05 of each other, so there is nothing for a calibration to fix. On real footage - where resolution, viewpoint and
+occlusion differ per camera - it may well earn its place, and that is a question for a run on a real dataset rather than
+for the synthetic one.

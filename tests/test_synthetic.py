@@ -48,3 +48,34 @@ def test_the_scene_refuses_an_impossible_request():
         generate_scene(identities=1)
     with pytest.raises(ValueError):
         generate_scene(sightings=5, cameras=3)
+
+
+def test_a_blurrier_camera_discriminates_people_less_well():
+    """The generator can model a camera that resolves less detail, and the effect has to be real.
+
+    Without this the scene assumes every camera is equally good at telling people apart, which is the assumption that
+    makes a single similarity threshold look safer than it is.
+    """
+    from reid.embed import AppearanceDescriptor
+
+    def separation(blur: tuple[float, ...] | None) -> float:
+        scene = generate_scene(identities=16, cameras=4, sightings=3, seed=3, blur=blur)
+        features = AppearanceDescriptor().embed(np.stack([d.patch for d in scene.detections]))
+        identities = np.array([d.identity for d in scene.detections])
+        same, different = [], []
+        for i in range(len(features)):
+            for j in range(i + 1, len(features)):
+                score = float(features[i] @ features[j])
+                (same if identities[i] == identities[j] else different).append(score)
+        return float(np.mean(same) - np.mean(different))
+
+    sharp = separation(None)
+    blurred = separation((0.9, 0.9, 0.9, 0.9))
+    assert sharp > blurred
+
+
+def test_a_blur_weight_outside_the_range_is_refused():
+    with pytest.raises(ValueError):
+        generate_scene(blur=(1.0, 0.0, 0.0, 0.0))
+    with pytest.raises(ValueError):
+        generate_scene(blur=(0.0, 0.0))

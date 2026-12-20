@@ -77,6 +77,29 @@ def _appearance(identity: int, rng: np.random.Generator, size: int) -> FloatArra
     return np.clip(patch, 0.0, 1.0)
 
 
+def _blur(patch: FloatArray, weight: float) -> FloatArray:
+    """A cheap box blur: a camera that resolves less detail discriminates people less well.
+
+    Real cameras differ in more than colour - resolution, focus, distance - and that is what makes a single similarity
+    threshold behave differently per camera. A blur with a weight of zero is the identity.
+    """
+    if not 0.0 <= weight < 1.0:
+        raise ValueError("blur weight must be in [0, 1)")
+    padded = np.pad(patch, ((1, 1), (1, 1), (0, 0)), mode="edge")
+    smoothed = (
+        padded[:-2, :-2]
+        + padded[:-2, 1:-1]
+        + padded[:-2, 2:]
+        + padded[1:-1, :-2]
+        + padded[1:-1, 1:-1]
+        + padded[1:-1, 2:]
+        + padded[2:, :-2]
+        + padded[2:, 1:-1]
+        + padded[2:, 2:]
+    ) / 9.0
+    return (1.0 - weight) * patch + weight * smoothed
+
+
 def generate_scene(
     *,
     identities: int = 24,
@@ -86,6 +109,7 @@ def generate_scene(
     window: float = 600.0,
     travel_seconds: float = 45.0,
     noise: float = 0.06,
+    blur: tuple[float, ...] | None = None,
     seed: int = 0,
 ) -> Scene:
     """Build a scene where each identity appears in several cameras at non-overlapping times.
@@ -107,6 +131,8 @@ def generate_scene(
         )
         for index in range(cameras)
     )
+    if blur is not None and len(blur) != cameras:
+        raise ValueError("blur needs one weight per camera")
     travel = np.full((cameras, cameras), travel_seconds, dtype=float)
     np.fill_diagonal(travel, 0.0)
 
@@ -121,6 +147,8 @@ def generate_scene(
             bias = np.array(camera.bias)
             jitter = rng.normal(0.0, noise, base.shape)
             patch = np.clip(base * gain + bias + jitter, 0.0, 1.0)
+            if blur is not None and blur[int(camera_index)] > 0:
+                patch = _blur(patch, float(blur[int(camera_index)]))
             duration = float(rng.uniform(8.0, 25.0))
             detections.append(
                 Detection(
