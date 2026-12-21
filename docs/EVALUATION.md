@@ -181,3 +181,28 @@ gallery search from 0.021 ms to 0.026 ms on 120 items: five microseconds for a s
 So 4x4 is the default, and this table is why. The number to watch is the 60%-clipped row, where the two grids are closest:
 when clipping is that severe there is little left for extra cells to look at, and that is the regime where a heavier
 backbone would have to earn its place rather than a finer grid.
+
+## What the travel-time veto is worth
+
+The veto is the claim this repository makes about cross-camera work: appearance scores a candidate, physics removes the
+impossible ones. Two ways to check that claim, and the first one fails to say anything.
+
+**On the default descriptor, nothing is ever wrong.** Sweeping the association threshold from 0.75 to 0.97 on the clean
+scene, at half-occluded and at eight-in-ten occluded, purity is 1.000 at every setting with or without the veto. The
+scene is simply too easy for appearance at that strength; a constraint cannot show its value where no mistakes are made.
+
+**With a weak descriptor it shows immediately.** Using a single global histogram - the weakest descriptor here - so that
+appearance alone is ambiguous, and counting candidate pairs above a threshold with and without the veto:
+
+| threshold | pairs without veto (true / false) | pairs with veto (true / false) |
+| --- | --- | --- |
+| 0.60 | 60 / 590 | 60 / 345 |
+| 0.70 | 60 / 283 | 60 / 156 |
+| 0.80 | 55 / 79 | 55 / 43 |
+
+The veto never removes a true pair and removes between a quarter and a half of the false ones. That is the property worth
+having: a constraint that also discarded true pairs would be a trade-off to tune, and this one is a free filter - which is
+why it runs before the ranking rather than as a penalty inside it.
+
+`associate(..., use_time_veto=False)` exists so this is a measurement anyone can repeat, and the test suite asserts the
+two halves of the claim: same true pairs, fewer false ones.
