@@ -50,3 +50,48 @@ def test_preprocessing_refuses_a_nan():
     patches[0, 0, 0, 0] = np.nan
     with pytest.raises(ValueError, match="NaN"):
         preprocess(patches)
+
+
+torch = pytest.importorskip("torch", reason="the backbone path needs torch; the checksum and preprocessing tests above do not")
+
+
+def _tiny_checkpoint(tmp_path: Path, dimension: int = 8) -> tuple[Path, str]:
+    """A torchscript module that averages each channel and projects to a fixed width.
+
+    Small enough to build in a test, real enough to exercise the whole path: preprocessing, the forward pass, the
+    dimension check and the normalisation.
+    """
+    module = torch.nn.Sequential(
+        torch.nn.AdaptiveAvgPool2d((1, 1)),
+        torch.nn.Flatten(),
+        torch.nn.Linear(3, dimension, bias=False),
+    )
+    with torch.no_grad():
+        module[2].weight.copy_(torch.eye(dimension, 3))
+    path = tmp_path / "tiny.pt"
+    torch.jit.script(module).save(str(path))
+    return path, sha256_of(path)
+
+
+def test_a_real_torchscript_checkpoint_embeds_unit_vectors(tmp_path: Path):
+    path, digest = _tiny_checkpoint(tmp_path)
+    backbone = TorchScriptBackbone(Checkpoint(path=path, sha256=digest, dimension=8, input_size=(8, 4)))
+    patches = np.random.default_rng(0).uniform(size=(3, 8, 4, 3))
+    features = backbone.embed(patches)
+    assert features.shape == (3, 8)
+    assert np.allclose(np.linalg.norm(features, axis=1), 1.0)
+
+
+def test_the_backbone_refuses_when_the_checkpoint_changed_under_it(tmp_path: Path):
+    path, digest = _tiny_checkpoint(tmp_path)
+    backbone = TorchScriptBackbone(Checkpoint(path=path, sha256=digest, dimension=8, input_size=(8, 4)))
+    path.write_bytes(path.read_bytes() + b"tampered")
+    with pytest.raises(CheckpointMismatch):
+        backbone.embed(np.zeros((1, 8, 4, 3)))
+
+
+def test_the_backbone_refuses_a_model_whose_width_contradicts_the_checkpoint(tmp_path: Path):
+    path, digest = _tiny_checkpoint(tmp_path, dimension=8)
+    backbone = TorchScriptBackbone(Checkpoint(path=path, sha256=digest, dimension=16, input_size=(8, 4)))
+    with pytest.raises(CheckpointMismatch, match="16"):
+        backbone.embed(np.zeros((1, 8, 4, 3)))
