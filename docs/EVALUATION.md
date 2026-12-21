@@ -160,3 +160,24 @@ this benchmark deserves to know which of the two they are looking at.
 
 The fix is a richer appearance model - identity carried in texture and pose rather than two flat blocks - and that is the
 next change to the generator, not a change to the descriptor.
+
+## Choosing the grid, across seeds
+
+One seed proves nothing about a default, so the grid choice was measured on three (0, 7, 13), 30 identities each, and
+reported as mean ± standard deviation of mAP:
+
+| scene | grid 2x2 | grid 4x4 |
+| --- | --- | --- |
+| clean | 0.8833 ± 0.0957 | 0.9432 ± 0.0604 |
+| 30% of sightings clipped | 0.8259 ± 0.1237 | 0.8955 ± 0.0833 |
+| 60% of sightings clipped | 0.7414 ± 0.1293 | 0.7748 ± 0.1068 |
+| half occluded | 0.7643 ± 0.0670 | 0.8841 ± 0.0675 |
+| half occluded and half clipped | 0.7147 ± 0.0497 | 0.7398 ± 0.0622 |
+
+The finer grid is ahead in every scene, by the widest margin where it matters most (0.12 mAP under half-occlusion), and
+its spread is smaller in three of the five. The cost is a wider embedding - 384 values against 96 - which takes one
+gallery search from 0.021 ms to 0.026 ms on 120 items: five microseconds for a sixth of a mAP point.
+
+So 4x4 is the default, and this table is why. The number to watch is the 60%-clipped row, where the two grids are closest:
+when clipping is that severe there is little left for extra cells to look at, and that is the regime where a heavier
+backbone would have to earn its place rather than a finer grid.
