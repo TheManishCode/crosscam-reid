@@ -108,19 +108,25 @@ def associate(
     travel: FloatArray,
     *,
     threshold: float = 0.85,
+    use_time_veto: bool = True,
 ) -> list[list[int]]:
     """Group tracklet indices into people, using appearance to score and time to veto.
 
     Candidates are scored by cosine similarity, impossible pairs are removed before ranking, and the remaining pairs are
     taken greedily from the best down. Greedy rather than optimal on purpose: the assignment problem over a day of
     footage is large, and a greedy pass with a veto is what a live system can afford.
+
+    ``use_time_veto=False`` exists so the constraint can be measured rather than asserted: the tests and
+    docs/EVALUATION.md compare the two on the same candidates.
     """
     if not tracklets:
         return []
     candidates: list[tuple[float, int, int]] = []
     for i in range(len(tracklets)):
         for j in range(i + 1, len(tracklets)):
-            if not _time_allows(tracklets[i], tracklets[j], travel):
+            if use_time_veto and not _time_allows(tracklets[i], tracklets[j], travel):
+                continue
+            if not use_time_veto and tracklets[i].camera == tracklets[j].camera:
                 continue
             score = float(tracklets[i].embedding @ tracklets[j].embedding)
             if score >= threshold:
