@@ -47,6 +47,10 @@ jobs:
           python-version: "3.12"
           cache: pip
       - run: python -m pip install --upgrade pip
-      - run: python -m pip install -e ".[dev,torch]" -r requirements-gate.txt --extra-index-url https://download.pytorch.org/whl/cpu
+      - name: Install with torch
+        # Pinned on purpose: 2.16 removed torch.jit.script, and the test builds a checkpoint with it. The loader itself
+        # uses torch.jit.load, which both versions have; the pin keeps the test deterministic instead of depending on
+        # whichever torch the resolver picks today.
+        run: python -m pip install -e ".[dev,torch]" -r requirements-gate.txt --extra-index-url https://download.pytorch.org/whl/cpu
       - name: Backbone tests
         run: python -m pytest tests/test_backbone.py -q
