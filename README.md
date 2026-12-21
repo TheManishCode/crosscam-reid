@@ -34,26 +34,26 @@ descriptor = AppearanceDescriptor()
 
 ```
 $ python -m reid.benchmark --identities 40 --seed 0
-synthetic scene, seed 0
+synthetic scene, seed 0, occlusion 0.0, crop 0.0
   identities           40.0000
   sightings            120.0000
-  map                  0.8675
-  rank1                0.8750
-  rank5                0.9917
+  map                  0.9301
+  rank1                0.9750
+  rank5                1.0000
   association_purity   0.9917
-  groups               85.0000
+  groups               75.0000
   tracklets            120.0000
-  search_ms            0.0206
+  search_ms            0.0215
 ```
 
-**Read that honestly.** These numbers measure this code on generated data: people whose appearance is a colour pattern,
-seen through cameras with different colour responses. They are a test that the pipeline works end to end and that the
+**Read that honestly.** These numbers measure this code on generated data: people whose appearance is a pattern,
+texture and proportion, seen through cameras with different colour responses. They are a test that the pipeline works end to end and that the
 protocol is implemented as specified. They are not accuracy on real footage, and no number here should be quoted as if
 they were. The honest headline number for a re-identification system comes from Market-1501 or DukeMTMC, and the code
 path that produces it is the same one above: swap the embedder, feed real crops, keep the metrics.
 
 The association number is reported with its group count for a reason. Purity alone rewards the degenerate answer of one
-group per tracklet, so 0.99 purity over 85 groups from 120 tracklets is the claim - not 0.99 on its own.
+group per tracklet, so 0.99 purity over 75 groups from 120 tracklets is the claim - not 0.99 on its own.
 
 ## Design decisions worth knowing
 

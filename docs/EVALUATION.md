@@ -75,6 +75,60 @@ for the synthetic one.
 
 ## What breaks under occlusion and frame-edge crops
 
+The scene models two ordinary deployment failures: a passer-by covering part of a body, and a bounding box clipping a
+person at the frame edge. Measured on 30 identities, seed 7, single-gallery protocol, across descriptor grids:
+
+| scene | grid 1x1 | grid 2x2 | grid 4x4 |
+| --- | --- | --- | --- |
+| clean | 0.7332 | 0.9639 | 0.9944 |
+| 30% of sightings clipped at an edge | 0.8476 | 0.9579 | 0.9834 |
+| 60% of sightings clipped | 0.7127 | 0.8528 | 0.8671 |
+| half of sightings occluded | 0.5902 | 0.7882 | 0.9192 |
+| half occluded and half clipped | 0.5477 | 0.7709 | 0.7998 |
+
+**Spatial pooling is the whole game.** A single global histogram loses 0.26 mAP to a 4x4 grid on clean data, and 0.33
+under occlusion. Where the colours are is most of what identifies a person, and a descriptor that discards position is
+discarding the signal.
+
+**Finer pooling is more robust than coarser, not just better.** Under half-occlusion a 4x4 grid keeps 0.9192 where a 2x2
+keeps 0.7882: an occluder covers a contiguous block, so the cells it does not touch still carry clean evidence, and there
+are more of them.
+
+**Clipping costs once the person is not two flat blocks.** The generator used to give each identity a torso colour and a
+leg colour and nothing else, which made clipping half of a person free - the other half was still there and just as
+identifying - and the benchmark reported cropping as an improvement. Identity now carries a pattern across the body, a
+vertical band, coarse texture and proportions, and the same measurement turns into a loss: 0.9639 to 0.9579 for a mild
+clip and 0.8528 for a heavy one.
+
+**One residue is worth naming.** The global histogram still gains from a mild clip (0.7332 to 0.8476). It cannot tell
+where anything is, so it benefits when the least informative rows - the edges of the silhouette - are removed. No gridded
+descriptor shows that behaviour, which is one more reason the grid is not optional.
+
+## A negative result: per-camera score calibration
+
+The obvious fix for a scene where cameras differ is to correct each camera's score offset before applying a threshold -
+estimate how a camera's items score against everything else, subtract half of each pair's offsets, and the threshold then
+refers to the people rather than to the lighting. It was built and measured on this data, and it does not help:
+
+| scene | best global accuracy | best threshold | per-pair accuracy spread |
+| --- | --- | --- | --- |
+| cameras with colour gain and bias | 0.983 | 0.749 | 0.041 |
+| the same, calibrated | 0.983 | 0.450 | 0.041 |
+| two cameras heavily blurred | 0.981 | 0.704 | 0.038 |
+| the same, calibrated | 0.982 | 0.426 | 0.038 |
+
+The correction moves every score by very nearly the same amount, so it changes the number a threshold should be and not
+the ranking, the accuracy, or how evenly a single threshold behaves across camera pairs. The reason is that the
+descriptor's L2 normalisation already removes most of a camera's uniform colour shift; what remains is not an offset.
+
+The module was removed rather than kept unused. It is written down here because the next person will have the same idea,
+and the useful outcome of that idea is the measurement, not the code: on this data the per-camera offsets are within
+0.05 of each other, so there is nothing for a calibration to fix. On real footage - where resolution, viewpoint and
+occlusion differ per camera - it may well earn its place, and that is a question for a run on a real dataset rather than
+for the synthetic one.
+
+## What breaks under occlusion and frame-edge crops
+
 The scene now models two ordinary deployment failures: a passer-by covering part of a body, and a bounding box clipping a
 person at the frame edge. Measured on 30 identities, seed 7, single-gallery protocol:
 
