@@ -52,7 +52,9 @@ def test_preprocessing_refuses_a_nan():
         preprocess(patches)
 
 
-torch = pytest.importorskip("torch", reason="the backbone path needs torch; the checksum and preprocessing tests above do not")
+torch = pytest.importorskip(
+    "torch", reason="the backbone path needs torch; the checksum and preprocessing tests above do not"
+)
 
 
 def _tiny_checkpoint(tmp_path: Path, dimension: int = 8) -> tuple[Path, str]:
