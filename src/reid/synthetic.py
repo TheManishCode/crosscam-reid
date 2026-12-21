@@ -66,15 +66,52 @@ class Scene:
 
 
 def _appearance(identity: int, rng: np.random.Generator, size: int) -> FloatArray:
-    """A person's own colours: a torso block over legs, with a little texture."""
+    """A person's own look: colours, a pattern, and a shape, spread over the whole body.
+
+    Identity has to be carried everywhere for a clip to cost something. Two flat blocks do not do that: clipping half of
+    such a person leaves the other half intact and just as identifying, which is why an earlier version of this
+    generator produced the absurd result that cropping improved retrieval. Real identity lives in texture, in a pattern
+    that repeats across the body, and in proportions - all of which survive a camera change and none of which survive
+    losing half the picture intact.
+    """
     patch = np.zeros((size, size, 3), dtype=float)
     torso = rng.uniform(0.15, 0.95, size=3)
     legs = rng.uniform(0.10, 0.85, size=3)
+    accent = rng.uniform(0.05, 0.95, size=3)
     split = size // 2
     patch[:split] = torso
     patch[split:] = legs
-    patch += rng.normal(0.0, 0.03, patch.shape)
-    return np.clip(patch, 0.0, 1.0)
+
+    # A horizontal pattern that crosses the whole body: the same stripes over torso and legs, so a clip keeps some of it
+    # but not all of it.
+    stripes = int(rng.integers(0, 4))
+    if stripes:
+        width = max(1, size // (stripes * 2 + 1))
+        for index in range(stripes):
+            top = int((index + 1) * size / (stripes + 1))
+            patch[top : min(size, top + width)] = accent
+
+    # A vertical band, like a strap or a bag, at a position that belongs to the person.
+    band_width = max(1, int(size * rng.uniform(0.08, 0.18)))
+    band_left = int(rng.integers(0, max(1, size - band_width)))
+    patch[:, band_left : band_left + band_width] = 0.5 * patch[:, band_left : band_left + band_width] + 0.5 * accent
+
+    # Low-frequency texture: a coarse pattern smoothed over the patch, so it is visible at any resolution.
+    coarse = rng.uniform(-1.0, 1.0, (max(2, size // 8), max(2, size // 8), 3))
+    rows = np.minimum((np.arange(size) * coarse.shape[0] // size), coarse.shape[0] - 1)
+    columns = np.minimum((np.arange(size) * coarse.shape[1] // size), coarse.shape[1] - 1)
+    texture: FloatArray = coarse[rows][:, columns]
+    patch = patch + 0.08 * texture
+
+    # Proportions: a wider or narrower body, which is what a person's silhouette actually differs by.
+    shoulder = int(size * rng.uniform(0.05, 0.2))
+    if shoulder:
+        patch[:split, :shoulder] = 0.6 * patch[:split, :shoulder] + 0.4 * torso
+        patch[:split, size - shoulder :] = 0.6 * patch[:split, size - shoulder :] + 0.4 * torso
+
+    patch = patch + rng.normal(0.0, 0.03, patch.shape)
+    clipped: FloatArray = np.clip(patch, 0.0, 1.0)
+    return clipped
 
 
 def _blur(patch: FloatArray, weight: float) -> FloatArray:

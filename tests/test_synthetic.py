@@ -50,28 +50,24 @@ def test_the_scene_refuses_an_impossible_request():
         generate_scene(sightings=5, cameras=3)
 
 
-def test_a_blurrier_camera_discriminates_people_less_well():
-    """The generator can model a camera that resolves less detail, and the effect has to be real.
+def test_a_blurrier_camera_costs_retrieval():
+    """Blur has to cost something measurable, and it is retrieval rather than the mean-similarity gap.
 
-    Without this the scene assumes every camera is equally good at telling people apart, which is the assumption that
-    makes a single similarity threshold look safer than it is.
+    With identity carried in coarse texture as well as colour, a box blur barely moves the average match and non-match
+    scores - the colour layout survives it - while the ranking does degrade. Asserting the gap would have been a test
+    that passes for the wrong reason; the ranking is what the system is judged on.
     """
     from reid.embed import AppearanceDescriptor
+    from reid.metrics import evaluate
 
-    def separation(blur: tuple[float, ...] | None) -> float:
+    def retrieval(blur: tuple[float, ...] | None) -> float:
         scene = generate_scene(identities=16, cameras=4, sightings=3, seed=3, blur=blur)
         features = AppearanceDescriptor().embed(np.stack([d.patch for d in scene.detections]))
         identities = np.array([d.identity for d in scene.detections])
-        same, different = [], []
-        for i in range(len(features)):
-            for j in range(i + 1, len(features)):
-                score = float(features[i] @ features[j])
-                (same if identities[i] == identities[j] else different).append(score)
-        return float(np.mean(same) - np.mean(different))
+        cameras = np.array([d.camera for d in scene.detections])
+        return evaluate(features, identities, cameras, features, identities, cameras).map
 
-    sharp = separation(None)
-    blurred = separation((0.9, 0.9, 0.9, 0.9))
-    assert sharp > blurred
+    assert retrieval(None) > retrieval((0.9, 0.9, 0.9, 0.9))
 
 
 def test_a_blur_weight_outside_the_range_is_refused():
