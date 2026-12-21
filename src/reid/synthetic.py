@@ -74,7 +74,7 @@ def _appearance(identity: int, rng: np.random.Generator, size: int) -> FloatArra
     that repeats across the body, and in proportions - all of which survive a camera change and none of which survive
     losing half the picture intact.
     """
-    patch = np.zeros((size, size, 3), dtype=float)
+    patch: FloatArray = np.zeros((size, size, 3), dtype=float)
     torso = rng.uniform(0.15, 0.95, size=3)
     legs = rng.uniform(0.10, 0.85, size=3)
     accent = rng.uniform(0.05, 0.95, size=3)
