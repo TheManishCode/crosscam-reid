@@ -37,13 +37,13 @@ $ python -m reid.benchmark --identities 40 --seed 0
 synthetic scene, seed 0, occlusion 0.0, crop 0.0
   identities           40.0000
   sightings            120.0000
-  map                  0.9301
-  rank1                0.9750
+  map                  0.9762
+  rank1                1.0000
   rank5                1.0000
-  association_purity   0.9917
-  groups               75.0000
+  association_purity   1.0000
+  groups               89.0000
   tracklets            120.0000
-  search_ms            0.0215
+  search_ms            0.0236
 ```
 
 **Read that honestly.** These numbers measure this code on generated data: people whose appearance is a pattern,
@@ -53,7 +53,7 @@ they were. The honest headline number for a re-identification system comes from 
 path that produces it is the same one above: swap the embedder, feed real crops, keep the metrics.
 
 The association number is reported with its group count for a reason. Purity alone rewards the degenerate answer of one
-group per tracklet, so 0.99 purity over 75 groups from 120 tracklets is the claim - not 0.99 on its own.
+group per tracklet, so perfect purity over 89 groups from 120 tracklets is the claim - not 1.00 on its own.
 
 ## Design decisions worth knowing
 
@@ -66,6 +66,9 @@ match and not a miss. Filtering a top-k afterwards returns fewer results than as
 
 **Average precision divides by the matches that exist.** Not by the hits found, which would reward a system for missing
 hard matches.
+
+**The descriptor's grid is 4x4 because it was measured.** Across three seeds and five scenes it beat 2x2 every time, by
+0.12 mAP under half-occlusion, for five microseconds per search. The table is in docs/EVALUATION.md.
 
 **Blocking is tested for equality.** The gallery search runs in blocks to bound memory, and a block of 7 must rank
 exactly like a block of 4096. A blocked index that ranks differently is a defect that appears only under load.

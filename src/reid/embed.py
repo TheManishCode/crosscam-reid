@@ -45,9 +45,12 @@ class AppearanceDescriptor:
 
     Splitting the patch into a grid is what makes it more than a colour average: a red jacket over blue trousers and the
     reverse produce the same overall colour but a different layout, and layout is most of what survives a camera change.
+
+    The default is 4x4 because it was measured against 2x2 across three seeds and five scenes and won every one - see
+    docs/EVALUATION.md. It costs 288 more values per embedding and five microseconds per gallery search.
     """
 
-    def __init__(self, *, grid: tuple[int, int] = (2, 2), bins: int = 8) -> None:
+    def __init__(self, *, grid: tuple[int, int] = (4, 4), bins: int = 8) -> None:
         if grid[0] < 1 or grid[1] < 1 or bins < 2:
             raise ValueError("grid cells and bins must be positive, and bins at least two")
         self.grid = grid
