@@ -1,5 +1,6 @@
 """The service is tested through its HTTP surface, which is the only thing a caller sees."""
 
+import pytest
 from fastapi.testclient import TestClient
 
 from reid.api import create_app
@@ -70,3 +71,43 @@ def test_the_junk_rule_is_available_to_a_caller():
         "/search", json={"embedding": [1, 0, 0, 0], "k": 5, "exclude_identity": 1, "exclude_camera": 0}
     ).json()["hits"]
     assert [(hit["identity"], hit["camera"]) for hit in hits] == [(1, 1)]
+
+
+def test_a_saved_gallery_is_served_from_the_first_request(tmp_path):
+    import numpy as np
+
+    from reid.gallery import Gallery
+    from reid.store import save_gallery
+
+    gallery = Gallery(4)
+    gallery.add(
+        np.array([[1.0, 0, 0, 0], [0, 1.0, 0, 0]]),
+        np.array([1, 2]),
+        np.array([0, 1]),
+    )
+    path = tmp_path / "gallery.npz"
+    save_gallery(gallery, path)
+
+    client = TestClient(create_app(dimension=4, gallery_path=path))
+    assert client.get("/ready").json()["items"] == 2
+    hits = client.post("/search", json={"embedding": [1, 0, 0, 0], "k": 1}).json()["hits"]
+    assert hits[0]["identity"] == 1
+
+
+def test_a_gallery_of_the_wrong_width_fails_the_start_rather_than_the_first_request(tmp_path):
+    import numpy as np
+
+    from reid.gallery import Gallery
+    from reid.store import save_gallery
+
+    gallery = Gallery(4)
+    gallery.add(np.array([[1.0, 0, 0, 0]]), np.array([1]), np.array([0]))
+    path = tmp_path / "gallery.npz"
+    save_gallery(gallery, path)
+    with pytest.raises(ValueError, match="512"):
+        create_app(dimension=512, gallery_path=path)
+
+
+def test_a_missing_gallery_file_fails_the_start(tmp_path):
+    with pytest.raises(FileNotFoundError):
+        create_app(dimension=4, gallery_path=tmp_path / "absent.npz")

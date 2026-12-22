@@ -7,12 +7,14 @@ traffic to a service that will fail it.
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Annotated
 
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
 from reid.gallery import Gallery
+from reid.store import load_gallery
 
 __all__ = ["Item", "SearchRequest", "create_app"]
 
@@ -36,10 +38,20 @@ class SearchRequest(BaseModel):
     exclude_camera: int | None = None
 
 
-def create_app(dimension: int = 512) -> FastAPI:
+def create_app(dimension: int = 512, *, gallery_path: Path | None = None) -> FastAPI:
+    """Build the service.
+
+    ``gallery_path`` is how a restarted process comes back serving: a service that embeds a day of footage should not
+    have to embed it again to answer the first request. The file is loaded and verified at construction rather than on
+    the first search, so a mismatch is a failed start - visible in a deploy - instead of a first request that returns
+    wrong neighbours.
+    """
     app = FastAPI(title="crosscam-reid", version="0.1.0")
-    app.state.gallery = Gallery(dimension)
     app.state.dimension = dimension
+    if gallery_path is None:
+        app.state.gallery = Gallery(dimension)
+    else:
+        app.state.gallery = load_gallery(gallery_path, expected_dimension=dimension)
 
     @app.get("/health")
     def health() -> dict[str, str]:
